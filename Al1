@@ -1,0 +1,120 @@
+import machine
+import dht
+import time
+
+# =========================
+# PIN CONFIGURATION
+# =========================
+DHT1_PIN = 4
+DHT2_PIN = 5
+
+RELAY_HEATER = 14
+RELAY_HUMID = 12
+RELAY_FAN = 13
+RELAY_MOTOR = 15
+
+# =========================
+# SETUP
+# =========================
+dht1 = dht.DHT22(machine.Pin(DHT1_PIN))
+dht2 = dht.DHT22(machine.Pin(DHT2_PIN))
+
+heater = machine.Pin(RELAY_HEATER, machine.Pin.OUT)
+humidifier = machine.Pin(RELAY_HUMID, machine.Pin.OUT)
+fan = machine.Pin(RELAY_FAN, machine.Pin.OUT)
+motor = machine.Pin(RELAY_MOTOR, machine.Pin.OUT)
+
+# =========================
+# TARGET
+# =========================
+TARGET_TEMP = 37.5
+TARGET_HUM = 55
+MAX_TEMP = 39
+
+TURN_INTERVAL = 6 * 60 * 60  # 6 jam
+last_turn_time = time.time()
+
+# =========================
+# HELPER FUNCTIONS
+# =========================
+def read_sensors():
+    try:
+        dht1.measure()
+        dht2.measure()
+
+        t1 = dht1.temperature()
+        h1 = dht1.humidity()
+
+        t2 = dht2.temperature()
+        h2 = dht2.humidity()
+
+        temp = (t1 + t2) / 2
+        hum = (h1 + h2) / 2
+
+        return temp, hum
+
+    except:
+        print("Sensor error!")
+        return None, None
+
+
+def control_temperature(temp):
+    if temp is None:
+        heater.off()
+        return
+
+    if temp > MAX_TEMP:
+        print("OVERHEAT! SYSTEM OFF")
+        heater.off()
+        humidifier.off()
+        return
+
+    if temp < TARGET_TEMP:
+        heater.on()
+    else:
+        heater.off()
+
+
+def control_humidity(hum):
+    if hum is None:
+        humidifier.off()
+        return
+
+    if hum < TARGET_HUM:
+        humidifier.on()
+    else:
+        humidifier.off()
+
+
+def control_fan():
+    fan.on()  # selalu nyala untuk sirkulasi
+
+
+def control_egg_turner():
+    global last_turn_time
+
+    current_time = time.time()
+
+    if current_time - last_turn_time >= TURN_INTERVAL:
+        print("Turning eggs...")
+        motor.on()
+        time.sleep(5)  # nyalakan motor 5 detik
+        motor.off()
+
+        last_turn_time = current_time
+
+
+# =========================
+# MAIN LOOP
+# =========================
+while True:
+    temp, hum = read_sensors()
+
+    print("Temp:", temp, "Hum:", hum)
+
+    control_temperature(temp)
+    control_humidity(hum)
+    control_fan()
+    control_egg_turner()
+
+    time.sleep(5)
